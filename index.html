@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Matriz de Priorização — Comissão de Monitoria</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+
+      --q-quick-bg: #ecfdf5;
+      --q-quick-accent: #047857;
+      --q-quick-border: #6ee7b7;
+
+      --q-struct-bg: #fffbeb;
+      --q-struct-accent: #b45309;
+      --q-struct-border: #fcd34d;
+
+      --q-point-bg: #eff6ff;
+      --q-point-accent: #1d4ed8;
+      --q-point-border: #93c5fd;
+
+      --q-low-bg: #f1f5f9;
+      --q-low-accent: #475569;
+      --q-low-border: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding: 16px;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1160px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    header p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    button.primary {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    button.primary:hover {
+      background: #1e293b;
+    }
+
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .summary-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .summary-card .label {
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .summary-card .count {
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .summary-card.quick { background: var(--q-quick-bg); border-color: var(--q-quick-border); color: var(--q-quick-accent); }
+    .summary-card.struct { background: var(--q-struct-bg); border-color: var(--q-struct-border); color: var(--q-struct-accent); }
+    .summary-card.point { background: var(--q-point-bg); border-color: var(--q-point-border); color: var(--q-point-accent); }
+    .summary-card.low { background: var(--q-low-bg); border-color: var(--q-low-border); color: var(--q-low-accent); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* Matrix area */
+    .matrix-wrapper {
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      grid-template-rows: 1fr 32px;
+      gap: 8px;
+    }
+
+    .y-axis-title {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+
+    .x-axis-title {
+      grid-column: 2;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.02em;
+      padding-top: 4px;
+    }
+
+    .matrix-canvas {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      min-height: 380px;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    /* Quadrant backgrounds divided at x=3.5 (62.5% from left) and y=3.5 (62.5% from bottom -> 37.5% from top) */
+    .quadrant {
+      position: absolute;
+      padding: 10px 12px;
+      pointer-events: none;
+    }
+
+    .q-struct {
+      top: 0; left: 0; width: 60%; height: 40%;
+      background: var(--q-struct-bg);
+      border-right: 2px dashed #94a3b8;
+      border-bottom: 2px dashed #94a3b8;
+    }
+
+    .q-quick {
+      top: 0; left: 60%; width: 40%; height: 40%;
+      background: var(--q-quick-bg);
+      border-bottom: 2px dashed #94a3b8;
+    }
+
+    .q-low {
+      top: 40%; left: 0; width: 60%; height: 60%;
+      background: var(--q-low-bg);
+      border-right: 2px dashed #94a3b8;
+    }
+
+    .q-point {
+      top: 40%; left: 60%; width: 40%; height: 60%;
+      background: var(--q-point-bg);
+    }
+
+    .q-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      opacity: 0.85;
+    }
+
+    .q-struct .q-title { color: var(--q-struct-accent); }
+    .q-quick .q-title { color: var(--q-quick-accent); }
+    .q-low .q-title { color: var(--q-low-accent); }
+    .q-point .q-title { color: var(--q-point-accent); }
+
+    .axis-ticks-x, .axis-ticks-y {
+      position: absolute;
+      pointer-events: none;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .tick-x {
+      position: absolute;
+      bottom: 4px;
+      transform: translateX(-50%);
+    }
+
+    .tick-y {
+      position: absolute;
+      left: 6px;
+      transform: translateY(50%);
+    }
+
+    /* Points */
+    .point {
+      position: absolute;
+      transform: translate(-50%, 50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+      cursor: pointer;
+      transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  bottom 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.15s ease,
+                  background-color 0.25s ease;
+      z-index: 2;
+      max-width: 185px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .point:hover {
+      z-index: 10;
+      transform: translate(-50%, 50%) scale(1.06);
+    }
+
+    .point.selected {
+      z-index: 20;
+      outline: 3px solid #0f172a;
+      transform: translate(-50%, 50%) scale(1.08);
+    }
+
+    .point.quick { background: var(--q-quick-accent); }
+    .point.struct { background: var(--q-struct-accent); }
+    .point.point { background: var(--q-point-accent); }
+    .point.low { background: var(--q-low-accent); }
+
+    /* Side Panel */
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #ffffff;
+    }
+
+    .badge-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .badge.category {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .badge.quick { background: var(--q-quick-bg); color: var(--q-quick-accent); border: 1px solid var(--q-quick-border); }
+    .badge.struct { background: var(--q-struct-bg); color: var(--q-struct-accent); border: 1px solid var(--q-struct-border); }
+    .badge.point { background: var(--q-point-bg); color: var(--q-point-accent); border: 1px solid var(--q-point-border); }
+    .badge.low { background: var(--q-low-bg); color: var(--q-low-accent); border: 1px solid var(--q-low-border); }
+
+    .detail-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .detail-action {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-left: 3px solid #0f172a;
+      border-radius: 4px;
+    }
+
+    .slider-group {
+      margin-bottom: 12px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #0f172a;
+      cursor: pointer;
+    }
+
+    .slider-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .item-list {
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .list-btn {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      font-weight: 600;
+      font-size: 0.84rem;
+    }
+
+    .list-btn.selected {
+      border-color: #0f172a;
+      background: #f1f5f9;
+    }
+
+    .dot-mini {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-mini.quick { background: var(--q-quick-accent); }
+    .dot-mini.struct { background: var(--q-struct-accent); }
+    .dot-mini.point { background: var(--q-point-accent); }
+    .dot-mini.low { background: var(--q-low-accent); }
+
+    .list-btn-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .list-btn-left span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .coords {
+      font-size: 0.75rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    /* Add form */
+    .add-form {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .add-form.open {
+      display: flex;
+    }
+
+    .add-form input, .add-form select {
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 100%;
+    }
+
+    @media (max-width: 860px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .summary-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Matriz de Priorização — Bloqueios da Monitoria</h1>
+        <p>Clique em um bloqueio e ajuste as notas de <strong>Impacto</strong> e <strong>Facilidade</strong> para reclassificá-lo em tempo real.</p>
+      </div>
+      <div class="header-actions">
+        <button id="btn-toggle-add">+ Novo bloqueio</button>
+        <button id="btn-reset">Restaurar padrão</button>
+      </div>
+    </header>
+
+    <div class="summary-bar">
+      <div class="summary-card quick">
+        <span class="label">1. Ganhos Rápidos</span>
+        <span class="count" id="count-quick">0</span>
+      </div>
+      <div class="summary-card struct">
+        <span class="label">2. Projetos Estruturantes</span>
+        <span class="count" id="count-struct">0</span>
+      </div>
+      <div class="summary-card point">
+        <span class="label">3. Ajustes Pontuais</span>
+        <span class="count" id="count-point">0</span>
+      </div>
+      <div class="summary-card low">
+        <span class="label">4. Baixa Prioridade</span>
+        <span class="count" id="count-low">0</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="matrix-wrapper">
+        <div class="y-axis-title">Impacto na Adesão Discente (1 → 5)</div>
+        <div class="matrix-canvas" id="matrix-canvas">
+          <div class="quadrant q-struct"><div class="q-title">Projetos Estruturantes</div></div>
+          <div class="quadrant q-quick"><div class="q-title">Ganhos Rápidos</div></div>
+          <div class="quadrant q-low"><div class="q-title">Baixa Prioridade</div></div>
+          <div class="quadrant q-point"><div class="q-title">Ajustes Pontuais</div></div>
+          <div id="ticks-layer"></div>
+          <div id="points-layer"></div>
+        </div>
+        <div class="x-axis-title">Facilidade de Ajuste Institucional (1 → 5)</div>
+      </div>
+
+      <div class="panel">
+        <div class="card">
+          <div class="badge-row">
+            <span class="badge category" id="detail-category">Categoria</span>
+            <span class="badge" id="detail-quadrant">Quadrante</span>
+          </div>
+          <div class="detail-title" id="detail-title">Selecione um bloqueio</div>
+          <div class="detail-action" id="detail-action">Ação sugerida</div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-impacto">Impacto na Adesão</label>
+              <span id="val-impacto">4 / 5</span>
+            </div>
+            <input type="range" id="slider-impacto" min="1" max="5" step="1" value="4" />
+            <div class="slider-scale"><span>1 (Baixo)</span><span>3 (Médio)</span><span>5 (Alto)</span></div>
+          </div>
+
+          <div class="slider-group" style="margin-bottom: 0;">
+            <div class="slider-header">
+              <label for="slider-facilidade">Facilidade de Ajuste</label>
+              <span id="val-facilidade">5 / 5</span>
+            </div>
+            <input type="range" id="slider-facilidade" min="1" max="5" step="1" value="5" />
+            <div class="slider-scale"><span>1 (Exige norma)</span><span>3 (Articulação)</span><span>5 (Autonomia)</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="slider-header" style="margin-bottom: 8px;">
+            <span>Bloqueios cadastrados</span>
+            <span style="font-weight: 500; color: var(--muted); font-size: 0.78rem;">(Imp · Fac)</span>
+          </div>
+          <div class="item-list" id="item-list"></div>
+
+          <form class="add-form" id="add-form">
+            <input type="text" id="new-title" placeholder="Nome do bloqueio (ex.: Falta de sala fixa)" required />
+            <select id="new-category">
+              <option value="Comunicação">Comunicação</option>
+              <option value="Atendimento">Atendimento</option>
+              <option value="Calendário">Calendário</option>
+              <option value="Norma">Norma</option>
+              <option value="Espaço">Espaço</option>
+              <option value="Gestão">Gestão</option>
+            </select>
+            <input type="text" id="new-action" placeholder="Encaminhamento prático sugerido" required />
+            <button type="submit" class="primary">Adicionar à matriz</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_ITEMS = [
+      { id: "b1", titulo: "Divulgação estática em PDF", categoria: "Comunicação", impacto: 4, facilidade: 5, acao: "Criar consulta rápida por dia/disciplina e divulgar nos canais das turmas." },
+      { id: "b2", titulo: "Monitor não se apresenta em sala", categoria: "Comunicação", impacto: 4, facilidade: 4, acao: "Reservar 5 minutos nas turmas no início do período." },
+      { id: "b3", titulo: "Modelo só passivo (plantão)", categoria: "Atendimento", impacto: 5, facilidade: 4, acao: "Incluir revisões guiadas e oficinas em horários ociosos." },
+      { id: "b4", titulo: "Sobreposição de horários", categoria: "Calendário", impacto: 5, facilidade: 2, acao: "Cruzar grades das turmas e flexibilizar janelas de atendimento." },
+      { id: "b5", titulo: "100% presencialidade rígida", categoria: "Norma", impacto: 5, facilidade: 2, acao: "Prever parte da carga horária em formato remoto no próximo edital." },
+      { id: "b6", titulo: "Início tardio por edital", categoria: "Calendário", impacto: 4, facilidade: 1, acao: "Antecipar seleção para o encerramento do período anterior." },
+      { id: "b7", titulo: "Burocracia de agendamento", categoria: "Atendimento", impacto: 3, facilidade: 5, acao: "Permitir atendimento espontâneo com registro simplificado." },
+      { id: "b8", titulo: "Sala compartilhada ou ruidosa", categoria: "Espaço", impacto: 3, facilidade: 2, acao: "Negociar espaços mais reservados com a gestão de salas." }
+    ];
+
+    let items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+    let selectedId = items[0].id;
+
+    const pointsLayer = document.getElementById("points-layer");
+    const ticksLayer = document.getElementById("ticks-layer");
+    const itemList = document.getElementById("item-list");
+    const sliderImpacto = document.getElementById("slider-impacto");
+    const sliderFacilidade = document.getElementById("slider-facilidade");
+
+    function getQuadrant(impacto, facilidade) {
+      if (impacto >= 4 && facilidade >= 4) return { key: "quick", label: "Ganho Rápido" };
+      if (impacto >= 4 && facilidade < 4) return { key: "struct", label: "Projeto Estruturante" };
+      if (impacto < 4 && facilidade >= 4) return { key: "point", label: "Ajuste Pontual" };
+      return { key: "low", label: "Baixa Prioridade" };
+    }
+
+    // Maps 1..5 into 10%..90% of canvas so labels stay inside borders
+    function scaleCoord(val) {
+      return 10 + ((val - 1) / 4) * 80;
+    }
+
+    function renderTicks() {
+      ticksLayer.innerHTML = "";
+      for (let i = 1; i <= 5; i++) {
+        const pct = scaleCoord(i);
+        const tx = document.createElement("div");
+        tx.className = "tick-x";
+        tx.style.left = pct + "%";
+        tx.textContent = i;
+        ticksLayer.appendChild(tx);
+
+        const ty = document.createElement("div");
+        ty.className = "tick-y";
+        ty.style.bottom = pct + "%";
+        ty.textContent = i;
+        ticksLayer.appendChild(ty);
+      }
+    }
+
+    function render() {
+      // Count quadrants
+      const counts = { quick: 0, struct: 0, point: 0, low: 0 };
+      const overlapMap = {};
+
+      items.forEach(item => {
+        const q = getQuadrant(item.impacto, item.facilidade);
+        counts[q.key]++;
+        const coordKey = `${item.facilidade}-${item.impacto}`;
+        if (!overlapMap[coordKey]) overlapMap[coordKey] = [];
+        overlapMap[coordKey].push(item.id);
+      });
+
+      document.getElementById("count-quick").textContent = counts.quick;
+      document.getElementById("count-struct").textContent = counts.struct;
+      document.getElementById("count-point").textContent = counts.point;
+      document.getElementById("count-low").textContent = counts.low;
+
+      // Render points (preserve DOM nodes for smooth CSS transition)
+      const existingIds = new Set(Array.from(pointsLayer.children).map(el => el.dataset.id));
+      items.forEach(item => {
+        let el = pointsLayer.querySelector(`[data-id="${item.id}"]`);
+        if (!el) {
+          el = document.createElement("button");
+          el.type = "button";
+          el.dataset.id = item.id;
+          el.addEventListener("click", () => {
+            selectedId = item.id;
+            render();
+          });
+          pointsLayer.appendChild(el);
+        }
+        const q = getQuadrant(item.impacto, item.facilidade);
+        const coordKey = `${item.facilidade}-${item.impacto}`;
+        const group = overlapMap[coordKey];
+        const idxInGroup = group.indexOf(item.id);
+        const offsetY = group.length > 1 ? (idxInGroup - (group.length - 1) / 2) * 7.5 : 0;
+
+        el.className = `point ${q.key}${item.id === selectedId ? " selected" : ""}`;
+        el.style.left = scaleCoord(item.facilidade) + "%";
+        el.style.bottom = Math.min(93, Math.max(7, scaleCoord(item.impacto) + offsetY)) + "%";
+        el.textContent = item.titulo;
+        el.title = `${item.titulo} (Impacto: ${item.impacto}, Facilidade: ${item.facilidade})`;
+      });
+
+      // Remove stale points if reset
+      existingIds.forEach(id => {
+        if (!items.some(i => i.id === id)) {
+          const stale = pointsLayer.querySelector(`[data-id="${id}"]`);
+          if (stale) stale.remove();
+        }
+      });
+
+      // Render side details
+      const current = items.find(i => i.id === selectedId) || items[0];
+      selectedId = current.id;
+      const cq = getQuadrant(current.impacto, current.facilidade);
+
+      document.getElementById("detail-category").textContent = current.categoria;
+      const qBadge = document.getElementById("detail-quadrant");
+      qBadge.textContent = cq.label;
+      qBadge.className = `badge ${cq.key}`;
+      document.getElementById("detail-title").textContent = current.titulo;
+      document.getElementById("detail-action").textContent = current.acao;
+
+      sliderImpacto.value = current.impacto;
+      sliderFacilidade.value = current.facilidade;
+      document.getElementById("val-impacto").textContent = `${current.impacto} / 5`;
+      document.getElementById("val-facilidade").textContent = `${current.facilidade} / 5`;
+
+      // Render list
+      itemList.innerHTML = "";
+      items.forEach(item => {
+        const q = getQuadrant(item.impacto, item.facilidade);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `list-btn${item.id === selectedId ? " selected" : ""}`;
+        btn.innerHTML = `
+          <div class="list-btn-left">
+            <span class="dot-mini ${q.key}"></span>
+            <span>${item.titulo}</span>
+          </div>
+          <span class="coords">${item.impacto} · ${item.facilidade}</span>
+        `;
+        btn.addEventListener("click", () => {
+          selectedId = item.id;
+          render();
+        });
+        itemList.appendChild(btn);
+      });
+    }
+
+    sliderImpacto.addEventListener("input", (e) => {
+      const item = items.find(i => i.id === selectedId);
+      if (item) {
+        item.impacto = Number(e.target.value);
+        render();
+      }
+    });
+
+    sliderFacilidade.addEventListener("input", (e) => {
+      const item = items.find(i => i.id === selectedId);
+      if (item) {
+        item.facilidade = Number(e.target.value);
+        render();
+      }
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+      selectedId = items[0].id;
+      render();
+    });
+
+    const addForm = document.getElementById("add-form");
+    document.getElementById("btn-toggle-add").addEventListener("click", () => {
+      addForm.classList.toggle("open");
+    });
+
+    addForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const titulo = document.getElementById("new-title").value.trim();
+      const categoria = document.getElementById("new-category").value;
+      const acao = document.getElementById("new-action").value.trim();
+      if (!titulo || !acao) return;
+
+      const newId = "b" + (Date.now());
+      items.push({ id: newId, titulo, categoria, impacto: 4, facilidade: 3, acao });
+      selectedId = newId;
+      addForm.reset();
+      addForm.classList.remove("open");
+      render();
+    });
+
+    renderTicks();
+    render();
+  </script>
+</body>
+</html>
